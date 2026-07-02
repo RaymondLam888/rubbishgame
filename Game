@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <!-- iOS / iPadOS 全螢幕 Web App 強制離線快取支援設定 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="垃圾快刀手">
+    
+    <!-- iPad 離線專用：利用 Data URL 內聯 Manifest 宣告，讓 iOS 預先快取本頁面 -->
+    <link rel="manifest" href="data:application/manifest+json;base64,ewogICJpZF9vZmZsaW5lIjogIm1lbnRhbC10cmFzaC1zbGFzaGVyIiwKICAic3RhcnRfdXJsIjogIi4iLAogICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLAogICJvcmllbnRhdGlvbiI6ICJhbnkiCn0=">
+
+    <title>精神垃圾快刀手 - 30秒限時大作戰 (離線版)</title>
+    
+    <style>
+        /* ================= 離線版原生 CSS ================= */
+        :root {
+            --bg-color: #f3f0e7;
+            --text-dark: #1f2937;
+            --text-gray: #4b5563;
+            --text-light: #6b7280;
+            --emerald-400: #34d399;
+            --emerald-500: #10b981;
+            --emerald-600: #059669;
+            --rose-400: #fb7185;
+            --rose-500: #f43f5e;
+            --rose-600: #e11d48;
+            --yellow-300: #fde047;
+            --yellow-400: #facc15;
+            --blue-600: #2563eb;
+            --amber-50: #fffbeb;
+            --amber-500: #f59e0b;
+            --indigo-50: #eef2ff;
+            --indigo-600: #4f46e5;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Courier New', Courier, monospace, "PingFang TC", "Microsoft JhengHei", sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 10;
+        }
+
+        /* 塗鴉風格與按鈕 */
+        .handdrawn-border {
+            border: 3px solid #1e1e1e;
+            box-shadow: 4px 4px 0px #1e1e1e;
+            border-radius: 4px;
+        }
+        .handdrawn-btn {
+            border: 3px solid #1e1e1e;
+            box-shadow: 4px 4px 0px #1e1e1e;
+            transition: all 0.1s ease;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .handdrawn-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px #1e1e1e;
+        }
+
+        /* 紙質紋理微光 */
+        .paper-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0.04;
+            pointer-events: none;
+            z-index: 5;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* UI 元件樣式 */
+        .ui-layer { position: absolute; z-index: 20; pointer-events: none; }
+        .ui-top-left { top: 1rem; left: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+        .ui-top-right { top: 1rem; right: 1rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; }
+        .ui-bottom-center { bottom: 1.5rem; left: 50%; transform: translateX(-50%); width: 100%; max-width: 28rem; padding: 0 1rem; }
+        
+        .panel { background: rgba(255, 255, 255, 0.9); pointer-events: auto; }
+        .panel-p3 { padding: 0.75rem; }
+        .panel-px4 { padding: 0.375rem 1rem; }
+        
+        .flex-row { display: flex; align-items: center; }
+        .flex-col { display: flex; flex-direction: column; }
+        .gap-1 { gap: 0.25rem; }
+        .gap-2 { gap: 0.5rem; }
+        .gap-3 { gap: 0.75rem; }
+        .justify-between { justify-content: space-between; }
+        .justify-center { justify-content: center; }
+        .justify-end { justify-content: flex-end; }
+        
+        .w-64 { width: 16rem; }
+        .w-full { width: 100%; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        
+        .text-xs { font-size: 0.75rem; line-height: 1rem; }
+        .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+        .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+        .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+        .text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+        .text-[10px] { font-size: 10px; }
+        
+        .font-bold { font-weight: 700; }
+        .font-black { font-weight: 900; }
+        
+        .text-dark { color: var(--text-dark); }
+        .text-gray { color: var(--text-gray); }
+        .text-light { color: var(--text-light); }
+        .text-rose { color: var(--rose-500); }
+        .text-emerald { color: var(--emerald-600); }
+        .text-blue { color: var(--blue-600); }
+        .text-amber { color: var(--amber-500); }
+        
+        .bg-gray-200 { background-color: #e5e7eb; }
+        .bg-emerald-400 { background-color: var(--emerald-400); }
+        
+        .bar-container { height: 1rem; border: 2px solid #1f2937; border-radius: 2px; overflow: hidden; padding: 2px; }
+        .bar-fill { height: 100%; transition: width 0.3s ease; }
+        
+        .combo-box { border-left: 2px dashed #9ca3af; padding-left: 0.75rem; transition: all 0.2s; transform: scale(0.75); opacity: 0; }
+        .combo-active { transform: scale(1); opacity: 1; }
+        
+        .btn-icon { background: white; padding: 0.6rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center; }
+        
+        /* 覆蓋畫面與彈窗 */
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-color); z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem; }
+        .overlay-modal { background: rgba(0,0,0,0.4); z-index: 50; overflow-y: auto; display: none; }
+        
+        .modal-box { background: #faf8f2; max-width: 32rem; width: 100%; padding: 1.5rem; position: relative; margin: 2rem 0; }
+        .close-btn { position: absolute; top: 1rem; right: 1rem; background: none; border: none; cursor: pointer; color: var(--text-gray); }
+        
+        .textarea { width: 100%; padding: 0.6rem; border: 2px solid #1f2937; border-radius: 2px; font-family: inherit; font-size: 0.875rem; font-weight: bold; margin-bottom: 0.2rem; resize: vertical; }
+        .textarea:focus { outline: none; border-color: var(--rose-400); }
+        .textarea-pos:focus { border-color: var(--emerald-400); }
+        
+        .hidden { display: none !important; }
+        .opacity-0 { opacity: 0; }
+        .pointer-events-none { pointer-events: none; }
+        
+        .btn-primary { background: var(--rose-400); color: white; padding: 1rem 2rem; font-size: 1.25rem; font-weight: 900; }
+        .btn-secondary { background: var(--yellow-300); color: var(--text-dark); padding: 1rem 1.5rem; font-size: 1.125rem; font-weight: bold; display: flex; align-items: center; gap: 0.5rem; }
+        .btn-sm-gray { background: #e5e7eb; color: var(--text-dark); padding: 0.5rem 1rem; }
+        .btn-sm-green { background: var(--emerald-400); color: var(--text-dark); padding: 0.5rem 1.5rem; }
+        .btn-lg-green { background: var(--emerald-400); color: var(--text-dark); padding: 0.75rem 2rem; font-size: 1.125rem; font-weight: 900; width: 100%; margin-top: 1rem; }
+        
+        .stats-grid { border-top: 2px dashed #d1d5db; border-bottom: 2px dashed #d1d5db; padding: 1rem 0; margin-bottom: 1.5rem; width: 100%; }
+        .stat-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+        .stat-sub { font-size: 0.875rem; color: var(--text-light); border-top: 1px solid #f3f4f6; padding-top: 0.5rem; margin-top: 0.5rem; }
+        
+        .rank-badge { padding: 0.25rem 0.75rem; border: 2px solid; border-radius: 2px; margin-bottom: 0.75rem; font-weight: 900; font-size: 1.125rem; }
+
+        @media (min-width: 640px) {
+            .sm-flex-row { flex-direction: row; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 背景紙張紋理 -->
+    <div class="paper-overlay"></div>
+
+    <!-- 遊戲主畫布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 頂部與周邊 UI 介面 -->
+    <div class="ui-layer ui-top-left">
+        <!-- 療癒度 Zen Meter -->
+        <div class="handdrawn-border panel panel-p3 flex-col gap-1 w-64">
+            <div class="flex-row justify-between text-sm font-bold text-dark">
+                <span>🧘‍♂️ 心靈療癒度</span>
+                <span id="zenText">0%</span>
+            </div>
+            <div class="w-full bg-gray-200 bar-container">
+                <div id="zenBar" class="bg-emerald-400 bar-fill" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- 30秒沙漏計時器與計分 -->
+        <div class="flex-row gap-2">
+            <!-- 計分 -->
+            <div class="handdrawn-border panel panel-px4 flex-row gap-3">
+                <div>
+                    <span class="text-xs text-light font-bold block">累積淨化</span>
+                    <span id="scoreVal" class="text-xl font-black text-dark block">0</span>
+                </div>
+                <div id="comboContainer" class="combo-box">
+                    <span class="text-[10px] text-rose font-bold block">Combo!</span>
+                    <span id="comboVal" class="text-xl font-black text-rose block">2x</span>
+                </div>
+            </div>
+
+            <!-- 限時 30s 倒數 -->
+            <div class="handdrawn-border panel panel-px4 flex-row gap-2">
+                <div class="text-left">
+                    <span class="text-xs text-light font-bold block">⏱️ 剩餘時間</span>
+                    <span id="timerVal" class="text-xl font-black text-rose block">30s</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右上角音效設定 -->
+    <div class="ui-layer ui-top-right">
+        <button id="btnSoundToggle" class="handdrawn-btn btn-icon">
+            <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+            <svg id="icon-sound-off" class="hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+        </button>
+    </div>
+
+    <!-- 遊戲內容設定彈窗 (包含正面與負面詞彙設定) -->
+    <div id="customModal" class="overlay overlay-modal">
+        <div class="handdrawn-border modal-box">
+            <button id="btnCloseModal" class="close-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            <h3 class="text-xl font-black text-dark mb-2 flex-row gap-2">
+                ⚙️ 遊戲內容設定
+            </h3>
+            <p class="text-xs text-gray mb-4">
+                客製化你的心靈戰場！輸入多筆詞彙時請用英文、中文逗號分開。
+            </p>
+
+            <div class="flex-col gap-3">
+                <div>
+                    <label class="block text-sm font-bold text-rose mb-1">🔴 精神垃圾 (負面詞彙 - 必須切！)</label>
+                    <textarea id="customWordsInput" rows="3" class="textarea" placeholder="例如：焦慮, 加班, 八卦, KPI"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-emerald mb-1">🟢 心靈補給 (正面詞彙 - 千萬別切！)</label>
+                    <textarea id="customPositiveInput" rows="3" class="textarea textarea-pos" placeholder="例如：睡到自然醒, 吃大餐, 貓咪肉球, 自由"></textarea>
+                </div>
+            </div>
+
+            <div class="flex-row justify-end gap-2 mt-6">
+                <button id="btnResetWords" class="handdrawn-btn btn-sm-gray font-bold">恢復預設</button>
+                <button id="btnSaveWords" class="handdrawn-btn btn-sm-green font-bold">保存設定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部：引導與心靈小語提示 -->
+    <div class="ui-layer ui-bottom-center">
+        <div class="handdrawn-border panel panel-p3 text-center text-xs md:text-sm font-bold flex-col gap-1 shadow-md">
+            <span id="promptText" style="transition: opacity 0.3s ease;">💡 慢下腳步，看清楚飛上來的是垃圾還是能量！</span>
+        </div>
+    </div>
+
+    <!-- 初始引導覆蓋畫面（登入頁面） -->
+    <div id="startOverlay" class="overlay">
+        <div class="paper-overlay"></div>
+        <div class="flex-col items-center" style="max-width: 32rem; z-index: 50;">
+            <h1 class="text-4xl font-black text-dark mb-1 text-center" style="letter-spacing: -1px;">精神垃圾快刀手</h1>
+            <p class="text-sm text-rose font-bold mb-6 text-center" style="letter-spacing: 2px;">MENTAL TRASH SLASHER</p>
+            
+            <div class="handdrawn-border panel panel-p3 mb-6 text-left" style="width: 100%; padding: 1.5rem;">
+                <p class="font-bold text-dark text-lg mb-2" style="border-bottom: 2px dashed #d1d5db; padding-bottom: 0.5rem;">💡 限時 30 秒大考驗：</p>
+                <div class="flex-row gap-2 mb-2">
+                    <span class="text-xl">🔴</span>
+                    <p class="text-sm text-gray"><b>切碎紅色「精神垃圾」</b> — <b>增加療癒度與分數！</b></p>
+                </div>
+                <div class="flex-row gap-2 mb-2">
+                    <span class="text-xl">🟢</span>
+                    <p class="text-sm text-gray"><b>保留綠色「心靈補給」</b> — <b>千萬別切！斬錯會大幅倒退並扣分！</b></p>
+                </div>
+                <div class="flex-row gap-2">
+                    <span class="text-xl">🧘‍♂️</span>
+                    <p class="text-sm text-gray"><b>通關條件</b>：30秒時間內，將心靈療癒度維持在 <b>80% 以上</b> 即可大獲全勝！</p>
+                </div>
+            </div>
+
+            <div class="flex-col sm-flex-row gap-3 w-full justify-center">
+                <button id="btnStartGame" class="handdrawn-btn btn-primary flex-1">開始淨化之旅 ⚔️</button>
+                <button id="btnCustom" class="handdrawn-btn btn-secondary">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    遊戲設定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 遊戲結算畫面 -->
+    <div id="resultOverlay" class="overlay hidden">
+        <div class="paper-overlay"></div>
+        <div class="handdrawn-border panel flex-col items-center" style="max-width: 28rem; width: 100%; padding: 2rem 1.5rem; z-index: 50;">
+            <h2 id="resultTitle" class="text-3xl font-black mb-1">🎉 淨化完成！</h2>
+            
+            <!-- 分數稱號評級 -->
+            <div id="resultRank" class="rank-badge">🏆 榮譽：心靈大師</div>
+            <p id="resultDesc" class="text-sm text-gray mb-6 text-center">心靈狀態評估中...</p>
+            
+            <!-- 數據統計清單 -->
+            <div class="stats-grid font-bold text-dark">
+                <div class="stat-row text-lg">
+                    <span>🧘‍♂️ 最終療癒度:</span>
+                    <span id="resultZen" class="text-xl font-black text-emerald">0%</span>
+                </div>
+                <div class="stat-row text-lg">
+                    <span>⚔️ 最終得分:</span>
+                    <span id="resultScore" class="text-xl font-black text-blue">0</span>
+                </div>
+                <div class="stat-row stat-sub">
+                    <span>🔴 擊碎負能量數:</span>
+                    <span id="statNeg" class="text-rose">0</span>
+                </div>
+                <div class="stat-row" style="font-size: 0.875rem; color: var(--text-light);">
+                    <span>🟢 誤切正能量數:</span>
+                    <span id="statPos" class="text-amber">0</span>
+                </div>
+            </div>
+            
+            <div class="flex-row gap-2 w-full" style="width: 100%; display: flex; gap: 0.5rem; justify-content: space-between;">
+                <button id="btnRestart" class="handdrawn-btn btn-sm-green font-bold text-center" style="flex: 1; padding: 0.75rem; font-size: 1.125rem;">再次挑戰 🧘‍♂️</button>
+                <button id="btnBackToHome" class="handdrawn-btn btn-sm-gray font-bold text-center" style="flex: 1; padding: 0.75rem; font-size: 1.125rem;">返回首頁 🏠</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+// 使用 Service Worker 特性（即使是本機 data 網址，系統亦會以此建立獨立安全快取）
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        // 註冊虛擬的無網頁相容背景通道，提高 iOS 離線偵測命中率
+        navigator.serviceWorker.register('data:text/javascript;base64,c2VsZi5hZGRFdmVudExpc3RlbmVyKCdmaW5kX29mZmxpbmUnLCBlID0+IGUpOw==', { scope: './' })
+        .catch(err => { /* 離線環境時忽略錯誤 */ });
+    });
+}
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// 聲音控制設定 (Web Audio API - 完美支援離線)
+let soundEnabled = true;
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playSound(type) {
+    if (!soundEnabled) return;
+    try {
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        if (type === 'swipe') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(350, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(70, audioCtx.currentTime + 0.18);
+            gainNode.gain.setValueAtTime(0.12, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.18);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.18);
+        } else if (type === 'slice') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(140, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(25, audioCtx.currentTime + 0.22);
+            gainNode.gain.setValueAtTime(0.18, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.22);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.22);
+
+            const osc2 = audioCtx.createOscillator();
+            const gain2 = audioCtx.createGain();
+            osc2.connect(gain2);
+            gain2.connect(audioCtx.destination);
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(750, audioCtx.currentTime);
+            osc2.frequency.exponentialRampToValueAtTime(250, audioCtx.currentTime + 0.12);
+            gain2.gain.setValueAtTime(0.08, audioCtx.currentTime);
+            gain2.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+            osc2.start();
+            osc2.stop(audioCtx.currentTime + 0.12);
+        } else if (type === 'wrong') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(120, audioCtx.currentTime + 0.1);
+            osc.frequency.linearRampToValueAtTime(90, audioCtx.currentTime + 0.3);
+            gainNode.gain.setValueAtTime(0.25, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0.25, audioCtx.currentTime + 0.1);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.3);
+        } else if (type === 'combo') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.08);
+            osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.16);
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.35);
+        }
+    } catch (e) {
+        console.warn('Audio play failed', e);
+    }
+}
+
+// 調整畫布尺寸
+function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    ctx.scale(dpr, dpr);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// 遊戲狀態與限時變數
+let gameActive = false;
+let score = 0;
+let combo = 0;
+let lastSliceTime = 0;
+let maxZen = 100;
+let currentZen = 0;
+let timeLeft = 30;
+let gameTimer = null;
+
+// 統計數據變數
+let slicedNegativesCount = 0;
+let slicedPositivesCount = 0;
+
+// 詞彙庫
+let negativeWords = ['焦慮', '失眠', '加班地獄', '自我懷疑', '別人怎麼看我', '週一症候群', '訊息已讀', 'KPI指標', '簡報會議', '身材焦慮', '存款不足', '無效社交'];
+const originalNegatives = [...negativeWords];
+
+let positiveWords = ['內心平靜', '吃頓大餐', '睡到自然醒', '自我認同', '擁抱大自然', '稱職摸魚', '放鬆假休', '健康滿分', '存款增加', '貓咪肉球', '自信爆棚', '真誠友誼', '一杯熱咖啡'];
+const originalPositives = [...positiveWords];
+
+let items = [];
+let slicedHalves = [];
+let particles = [];
+let swipePoints = [];
+let isDrawing = false;
+
+// 垃圾物件類別
+class GarbageItem {
+    constructor() {
+        this.x = Math.random() * (window.innerWidth - 240) + 120;
+        this.y = window.innerHeight + 60 + (Math.random() * 80);
+        
+        this.vx = (Math.random() - 0.5) * 2.2; 
+        this.vy = -(Math.random() * 2.5 + (window.innerHeight * 0.007) + 4.5); 
+        this.gravity = 0.12; 
+        this.va = (Math.random() - 0.5) * 0.015; 
+        this.angle = (Math.random() - 0.5) * 0.3;
+
+        this.isPositive = Math.random() < 0.35;
+        this.word = this.isPositive 
+            ? positiveWords[Math.floor(Math.random() * positiveWords.length)]
+            : negativeWords[Math.floor(Math.random() * negativeWords.length)];
+        
+        this.displayWord = this.isPositive ? "🌟 " + this.word : this.word;
+        
+        ctx.font = 'bold 17px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        this.textWidth = ctx.measureText(this.displayWord).width;
+        this.width = this.textWidth + 40; 
+        this.height = 42;
+        this.isSliced = false;
+
+        this.jitter = [
+            Math.random() * 3 - 1.5, Math.random() * 3 - 1.5,
+            Math.random() * 3 - 1.5, Math.random() * 3 - 1.5,
+            Math.random() * 3 - 1.5, Math.random() * 3 - 1.5
+        ];
+    }
+
+    update() {
+        this.vy += this.gravity;
+        this.x += this.vx;
+        this.y += this.vy;
+        this.angle += this.va;
+    }
+
+    draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+
+        const w = this.width;
+        const h = this.height;
+
+        ctx.strokeStyle = '#1e1e1e';
+        ctx.lineWidth = 3;
+        ctx.fillStyle = this.isPositive ? 'rgba(52, 211, 153, 0.2)' : '#1e1e1e';
+        
+        ctx.beginPath();
+        if (this.isPositive) {
+            drawRoundRect(ctx, -w/2 + 4, -h/2 + 4, w, h, 12);
+            ctx.fill();
+        } else {
+            ctx.moveTo(-w/2 + this.jitter[0] + 4, -h/2 + this.jitter[1] + 4);
+            ctx.lineTo(w/2 + this.jitter[2] + 4, -h/2 + this.jitter[3] + 4);
+            ctx.lineTo(w/2 + this.jitter[4] + 4, h/2 + this.jitter[5] + 4);
+            ctx.lineTo(-w/2 + this.jitter[1] + 4, h/2 + this.jitter[2] + 4);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        if (this.isPositive) {
+            ctx.strokeStyle = '#047857'; 
+            ctx.lineWidth = 3;
+            drawRoundRect(ctx, -w/2, -h/2, w, h, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#a7f3d0';
+            ctx.beginPath();
+            ctx.arc(-w/2 + 12, 0, 4, 0, Math.PI * 2);
+            ctx.arc(w/2 - 12, 0, 4, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.strokeStyle = '#1e1e1e';
+            ctx.lineWidth = 3;
+            ctx.moveTo(-w/2 + this.jitter[0], -h/2 + this.jitter[1]);
+            ctx.lineTo(w/2 + this.jitter[2], -h/2 + this.jitter[3]);
+            ctx.lineTo(w/2 + this.jitter[4], h/2 + this.jitter[5]);
+            ctx.lineTo(-w/2 + this.jitter[1], h/2 + this.jitter[2]);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.strokeStyle = '#fca5a5';
+            ctx.lineWidth = 1.5;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(-w/2 + 4, -h/2 + 4, w - 8, h - 8);
+            ctx.clip();
+            for (let j = -w; j < w; j += 12) {
+                ctx.beginPath();
+                ctx.moveTo(j, -h);
+                ctx.lineTo(j + h, h);
+                ctx.stroke();
+            }
+            ctx.restore();
+            ctx.stroke(); 
+        }
+
+        ctx.font = 'bold 17px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (this.isPositive) {
+            ctx.fillStyle = '#065f46'; 
+            ctx.fillText(this.displayWord, 0, 0);
+        } else {
+            ctx.fillStyle = '#e11d48'; 
+            ctx.fillText(this.displayWord, 0, 0);
+        }
+
+        ctx.restore();
+    }
+}
+
+function drawRoundRect(c, x, y, width, height, radius) {
+    c.beginPath();
+    c.moveTo(x + radius, y);
+    c.lineTo(x + width - radius, y);
+    c.quadraticCurveTo(x + width, y, x + width, y + radius);
+    c.lineTo(x + width, y + height - radius);
+    c.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+    c.lineTo(x + radius, y + height);
+    c.quadraticCurveTo(x, y + height, x, y + height - radius);
+    c.lineTo(x, y + height - radius);
+    c.lineTo(x, y + radius);
+    c.quadraticCurveTo(x, y, x + radius, y);
+    c.closePath();
+}
+
+class SlicedHalf {
+    constructor(displayWord, x, y, angle, side, width, height, jitter, isPositive) {
+        this.displayWord = displayWord;
+        this.x = x;
+        this.y = y;
+        this.angle = angle;
+        this.side = side;
+        this.width = width;
+        this.height = height;
+        this.jitter = jitter;
+        this.isPositive = isPositive;
+
+        this.vx = (side === 'left' ? -1.2 : 1.2) * (Math.random() * 1.5 + 1);
+        this.vy = -Math.random() * 2 - 1.5;
+        this.gravity = 0.15;
+        this.va = (side === 'left' ? -0.06 : 0.06) * (Math.random() * 0.4 + 0.3);
+        this.opacity = 1;
+    }
+
+    update() {
+        this.vy += this.gravity;
+        this.x += this.vx;
+        this.y += this.vy;
+        this.angle += this.va;
+        this.opacity -= 0.025; 
+    }
+
+    draw() {
+        if (this.opacity <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = this.opacity;
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+
+        const w = this.width;
+        const h = this.height;
+
+        ctx.strokeStyle = this.isPositive ? '#047857' : '#1e1e1e';
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+        if (this.side === 'left') {
+            ctx.rect(-w, -h, w, h*2);
+        } else {
+            ctx.rect(0, -h, w, h*2);
+        }
+        ctx.clip();
+
+        ctx.fillStyle = '#ffffff';
+        if (this.isPositive) {
+            drawRoundRect(ctx, -w/2, -h/2, w, h, 12);
+            ctx.fill();
+            ctx.stroke();
+        } else {
+            ctx.beginPath();
+            ctx.moveTo(-w/2 + this.jitter[0], -h/2 + this.jitter[1]);
+            ctx.lineTo(w/2 + this.jitter[2], -h/2 + this.jitter[3]);
+            ctx.lineTo(w/2 + this.jitter[4], h/2 + this.jitter[5]);
+            ctx.lineTo(-w/2 + this.jitter[1], h/2 + this.jitter[2]);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        ctx.fillStyle = '#94a3b8'; 
+        ctx.font = 'bold 17px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(this.displayWord, 0, 0);
+
+        ctx.restore();
+    }
+}
+
+class Particle {
+    constructor(x, y, isPositive) {
+        this.x = x;
+        this.y = y;
+        this.vx = (Math.random() - 0.5) * 8;
+        this.vy = (Math.random() - 0.5) * 8 - 1.5;
+        this.size = Math.random() * 5 + 2.5;
+        
+        if (isPositive) {
+            this.color = ['#34d399', '#6ee7b7', '#fcd34d', '#10b981', '#ffffff'][Math.floor(Math.random() * 5)];
+        } else {
+            this.color = ['#f43f5e', '#fb7185', '#fda4af', '#1e1e1e', '#94a3b8'][Math.floor(Math.random() * 5)];
+        }
+        
+        this.life = 1.0;
+        this.decay = Math.random() * 0.035 + 0.015;
+        this.angle = Math.random() * Math.PI * 2;
+        this.va = (Math.random() - 0.5) * 0.15;
+    }
+
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vy += 0.08;
+        this.life -= this.decay;
+        this.angle += this.va;
+    }
+
+    draw() {
+        if (this.life <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = this.life;
+        ctx.fillStyle = this.color;
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+        
+        ctx.beginPath();
+        if (this.size > 5) {
+            ctx.fillRect(-this.size/2, -this.size/2, this.size, this.size);
+        } else {
+            ctx.arc(0, 0, this.size/2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+function distToSegment(p, v, w) {
+    const l2 = dist2(v, w);
+    if (l2 === 0) return dist2(p, v);
+    let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.sqrt(dist2(p, { x: v.x + t * (w.x - v.x), y: v.y + t * (w.y - v.y) }));
+}
+function dist2(v, w) { return (v.x - w.x)**2 + (v.y - w.y)**2; }
+
+function checkSlice(p1, p2, item) {
+    const d = distToSegment(item, p1, p2);
+    return d < (item.width / 2) + 12;
+}
+
+let spawnTimer = 0;
+let spawnInterval = 60; 
+
+function handleSpawning() {
+    spawnTimer++;
+    const currentInterval = Math.max(35, spawnInterval - Math.floor(score / 12) * 3);
+    if (spawnTimer >= currentInterval) {
+        const waveSize = Math.floor(Math.random() * 3) + 2;
+        for (let i = 0; i < waveSize; i++) {
+            if (items.length < 12) { 
+                items.push(new GarbageItem());
+            }
+        }
+        spawnTimer = 0;
+    }
+}
+
+function updateUI() {
+    document.getElementById('scoreVal').innerText = score;
+    currentZen = Math.max(0, Math.min(maxZen, currentZen));
+    document.getElementById('zenText').innerText = `${Math.floor(currentZen)}%`;
+    document.getElementById('zenBar').style.width = `${currentZen}%`;
+}
+
+function startTimer() {
+    timeLeft = 30;
+    document.getElementById('timerVal').innerText = `${timeLeft}s`;
+    
+    if (gameTimer) clearInterval(gameTimer);
+    gameTimer = setInterval(() => {
+        if (!gameActive) return;
+        timeLeft--;
+        document.getElementById('timerVal').innerText = `${timeLeft}s`;
+        
+        if (timeLeft <= 0) {
+            endGame();
+        }
+    }, 1000);
+}
+
+function endGame() {
+    gameActive = false;
+    clearInterval(gameTimer);
+    
+    const resultOverlay = document.getElementById('resultOverlay');
+    resultOverlay.classList.remove('hidden'); // 修正：移除 class 解決離線版 display:none !important 造成的隱藏 bug
+    
+    document.getElementById('resultZen').innerText = `${Math.floor(currentZen)}%`;
+    document.getElementById('resultScore').innerText = score;
+    document.getElementById('statNeg').innerText = slicedNegativesCount;
+    document.getElementById('statPos').innerText = slicedPositivesCount;
+    
+    const titleEl = document.getElementById('resultTitle');
+    const descEl = document.getElementById('resultDesc');
+    const rankEl = document.getElementById('resultRank');
+    
+    let scoreRankName = "";
+    let scoreRankStyle = "";
+    let scoreRankDesc = "";
+    
+    if (score < 40) {
+        scoreRankName = "🌿 【心靈練習生】";
+        scoreRankStyle = "color: #d97706; background-color: #fffbeb; border-color: #d97706;";
+        scoreRankDesc = "你剛剛踏上淨化之路！面對紛雜的精神垃圾，別太著急。放鬆身心，呼吸對齊，下一局會斬得更痛快！";
+    } else if (score < 80) {
+        scoreRankName = "✨ 【垃圾清理專家】";
+        scoreRankStyle = "color: #2563eb; background-color: #eff6ff; border-color: #2563eb;";
+        scoreRankDesc = "手感相當俐落！你在 30 秒內精準清掃了大量煩惱，心靈防護罩已經穩固，非常棒的日常清理！";
+    } else if (score < 120) {
+        scoreRankName = "🔥 【狂風快刀大師】";
+        scoreRankStyle = "color: #e11d48; background-color: #fff1f2; border-color: #e11d48;";
+        scoreRankDesc = "太精彩了！你的刀法行雲流水，高額的連擊分數證明了你絕佳的心靈反射神經，煩惱被你徹底斬草除根！";
+    } else {
+        scoreRankName = "👑 【無我境界・心靈超脫至尊】";
+        scoreRankStyle = "color: #9333ea; background-color: #faf5ff; border-color: #9333ea;";
+        scoreRankDesc = "神乎其技！你突破了 120 分的傳奇極限，達到了人刀合一的至高超脫境界！所有生活重擔與負能量，在你面前只是瞬間消散的泡影！";
+    }
+    
+    rankEl.innerText = `🏆 分數榮譽：${scoreRankName}`;
+    rankEl.style.cssText = scoreRankStyle;
+    
+    if (currentZen >= 80) {
+        titleEl.innerText = "🧘‍♂️ 心靈圓滿成功！";
+        titleEl.style.color = "var(--emerald-600)";
+        descEl.innerText = `${scoreRankDesc}（你的最終療癒度高達 ${Math.floor(currentZen)}%，心靈防線完美無瑕！）`;
+    } else if (currentZen >= 50) {
+        titleEl.innerText = "🩹 漸入佳境";
+        titleEl.style.color = "var(--blue-600)";
+        descEl.innerText = `${scoreRankDesc}（雖然有些微能量流失，但你成功保留了多數美好的補給，已達到安全標準。）`;
+    } else {
+        titleEl.innerText = "🆘 仍需深度呵護...";
+        titleEl.style.color = "var(--rose-500)";
+        descEl.innerText = `很遺憾，因為不小心誤斬了太多生活裡珍過能量，心靈防護崩塌了。${scoreRankDesc}`;
+    }
+}
+
+function gameLoop() {
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+    if (gameActive) {
+        handleSpawning();
+    }
+
+    for (let i = slicedHalves.length - 1; i >= 0; i--) {
+        const sh = slicedHalves[i];
+        sh.update();
+        if (sh.opacity <= 0 || sh.y > window.innerHeight + 100) {
+            slicedHalves.splice(i, 1);
+        } else {
+            sh.draw();
+        }
+    }
+
+    for (let i = items.length - 1; i >= 0; i--) {
+        const item = items[i];
+        item.update();
+        item.draw();
+
+        if (swipePoints.length > 1 && !item.isSliced) {
+            for (let j = 0; j < swipePoints.length - 1; j++) {
+                if (checkSlice(swipePoints[j], swipePoints[j+1], item)) {
+                    item.isSliced = true;
+                    
+                    if (item.isPositive) {
+                        playSound('wrong');
+                        combo = 0; 
+                        score = Math.max(0, score - 5); 
+                        currentZen = Math.max(0, currentZen - 15); 
+                        slicedPositivesCount++;
+                        triggerWarningEffect(item.x, item.y, item.word);
+                    } else {
+                        playSound('slice');
+                        slicedNegativesCount++;
+
+                        const now = Date.now();
+                        if (now - lastSliceTime < 800) {
+                            combo++;
+                            if (combo >= 3) {
+                                playSound('combo');
+                                triggerComboEffect(item.x, item.y);
+                            }
+                        } else {
+                            combo = 1;
+                        }
+                        lastSliceTime = now;
+
+                        const scoreGain = 1 + Math.min(3, Math.floor(combo / 2)); 
+                        score += scoreGain;
+                        currentZen = Math.min(100, currentZen + Math.min(3, 1 + combo * 0.2));
+                    }
+                    
+                    updateUI();
+
+                    const comboCont = document.getElementById('comboContainer');
+                    if (combo > 1) {
+                        document.getElementById('comboVal').innerText = `${combo}x`;
+                        comboCont.classList.add('combo-active');
+                    }
+
+                    const particleCount = item.isPositive ? 20 : Math.min(28, 12 + combo * 3);
+                    for (let k = 0; k < particleCount; k++) {
+                        particles.push(new Particle(item.x, item.y, item.isPositive));
+                    }
+
+                    slicedHalves.push(new SlicedHalf(item.displayWord, item.x, item.y, item.angle, 'left', item.width, item.height, item.jitter, item.isPositive));
+                    slicedHalves.push(new SlicedHalf(item.displayWord, item.x, item.y, item.angle, 'right', item.width, item.height, item.jitter, item.isPositive));
+
+                    break;
+                }
+            }
+        }
+
+        if (item.y > window.innerHeight + 100 || item.isSliced) {
+            if (item.y > window.innerHeight + 100 && item.isPositive && !item.isSliced) {
+                currentZen = Math.min(100, currentZen + 3.0); 
+                updateUI();
+            }
+            items.splice(i, 1);
+        }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.update();
+        if (p.life <= 0) {
+            particles.splice(i, 1);
+        } else {
+            p.draw();
+        }
+    }
+
+    if (swipePoints.length > 1) {
+        ctx.save();
+        
+        ctx.strokeStyle = 'rgba(30, 30, 30, 0.12)';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(swipePoints[0].x, swipePoints[0].y);
+        for (let i = 1; i < swipePoints.length; i++) {
+            ctx.lineTo(swipePoints[i].x, swipePoints[i].y);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = '#1e1e1e';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(swipePoints[0].x, swipePoints[0].y);
+        for (let i = 1; i < swipePoints.length; i++) {
+            ctx.lineTo(swipePoints[i].x, swipePoints[i].y);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(swipePoints[0].x, swipePoints[0].y);
+        for (let i = 1; i < swipePoints.length; i++) {
+            ctx.lineTo(swipePoints[i].x, swipePoints[i].y);
+        }
+        ctx.stroke();
+
+        ctx.restore();
+
+        swipePoints.shift();
+    } else {
+        if (Date.now() - lastSliceTime > 1500) {
+            const comboCont = document.getElementById('comboContainer');
+            comboCont.classList.remove('combo-active');
+            combo = 0;
+        }
+    }
+
+    drawFloatingTexts();
+    requestAnimationFrame(gameLoop);
+}
+
+let floatingTexts = [];
+
+function triggerComboEffect(x, y) {
+    const praiseWords = ['淨化！', '痛快！', '消散吧！', '爽快！', '退散！', '連斬！'];
+    floatingTexts.push({
+        text: praiseWords[Math.floor(Math.random() * praiseWords.length)],
+        x: x + (Math.random() - 0.5) * 40,
+        y: y - 30,
+        opacity: 1.0,
+        scale: 1.0,
+        angle: (Math.random() - 0.5) * 0.4,
+        color: '#fbbf24', 
+        borderColor: '#1e1e1e'
+    });
+}
+
+function triggerWarningEffect(x, y, word) {
+    const warningPhrases = ['切到正能量了！', '心痛！', '留著它！', '哎呀！', '扣分！ -5'];
+    floatingTexts.push({
+        text: warningPhrases[Math.floor(Math.random() * warningPhrases.length)],
+        x: x,
+        y: y - 35,
+        opacity: 1.0,
+        scale: 1.2, 
+        angle: (Math.random() - 0.5) * 0.2,
+        color: '#ef4444', 
+        borderColor: '#1e1e1e'
+    });
+
+    document.getElementById('promptText').innerText = `⚠️ 哎呀！你誤斬了「${word}」，正面能量是要保留的喔！`;
+}
+
+function drawFloatingTexts() {
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 1.2;
+        ft.opacity -= 0.02;
+        ft.scale += 0.005;
+
+        if (ft.opacity <= 0) {
+            floatingTexts.splice(i, 1);
+            continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = ft.opacity;
+        ctx.translate(ft.x, ft.y);
+        ctx.rotate(ft.angle);
+        ctx.scale(ft.scale, ft.scale);
+
+        ctx.font = 'black 20px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        ctx.strokeStyle = ft.borderColor;
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, 0, 0);
+
+        ctx.fillStyle = ft.color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ft.text, 0, 0);
+
+        ctx.restore();
+    }
+}
+
+function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: clientX - rect.left, y: clientY - rect.top };
+}
+
+function startSwipe(e) {
+    if (!gameActive) return;
+    isDrawing = true;
+    swipePoints = [getPos(e)];
+    playSound('swipe');
+}
+
+function moveSwipe(e) {
+    if (!isDrawing || !gameActive) return;
+    const pos = getPos(e);
+    swipePoints.push(pos);
+    
+    if (swipePoints.length > 7) {
+        swipePoints.shift();
+    }
+}
+
+function endSwipe() {
+    isDrawing = false;
+}
+
+canvas.addEventListener('mousedown', startSwipe);
+canvas.addEventListener('mousemove', moveSwipe);
+window.addEventListener('mouseup', endSwipe);
+
+canvas.addEventListener('touchstart', (e) => {
+    if (e.target === canvas) {
+        e.preventDefault();
+        startSwipe(e);
+    }
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+    if (e.target === canvas) {
+        e.preventDefault();
+        moveSwipe(e);
+    }
+}, { passive: false });
+
+window.addEventListener('touchend', endSwipe);
+
+const startOverlay = document.getElementById('startOverlay');
+const btnStartGame = document.getElementById('btnStartGame');
+const btnCustom = document.getElementById('btnCustom');
+const customModal = document.getElementById('customModal');
+const btnCloseModal = document.getElementById('btnCloseModal');
+const btnSaveWords = document.getElementById('btnSaveWords');
+const btnResetWords = document.getElementById('btnResetWords');
+const customWordsInput = document.getElementById('customWordsInput');
+const customPositiveInput = document.getElementById('customPositiveInput');
+const btnSoundToggle = document.getElementById('btnSoundToggle');
+const iconSoundOn = document.getElementById('icon-sound-on');
+const iconSoundOff = document.getElementById('icon-sound-off');
+const resultOverlay = document.getElementById('resultOverlay');
+const btnRestart = document.getElementById('btnRestart');
+const btnBackToHome = document.getElementById('btnBackToHome');
+
+customWordsInput.value = negativeWords.join(', ');
+customPositiveInput.value = positiveWords.join(', ');
+
+function initNewGame() {
+    score = 0;
+    combo = 0;
+    currentZen = 0;
+    slicedNegativesCount = 0;
+    slicedPositivesCount = 0;
+    items = [];
+    slicedHalves = [];
+    particles = [];
+    swipePoints = [];
+    updateUI();
+    
+    startTimer();
+    gameActive = true;
+}
+
+btnStartGame.addEventListener('click', () => {
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+    
+    startOverlay.style.opacity = '0';
+    startOverlay.style.pointerEvents = 'none';
+    setTimeout(() => {
+        startOverlay.style.display = 'none';
+    }, 500);
+    
+    initNewGame();
+});
+
+btnRestart.addEventListener('click', () => {
+    resultOverlay.classList.add('hidden');
+    initNewGame();
+});
+
+btnBackToHome.addEventListener('click', () => {
+    resultOverlay.classList.add('hidden');
+    
+    // 重新顯示主引導頁面
+    startOverlay.style.display = 'flex';
+    setTimeout(() => {
+        startOverlay.style.opacity = '1';
+        startOverlay.style.pointerEvents = 'auto';
+    }, 50);
+
+    // 完全重置遊戲內核數據
+    gameActive = false;
+    score = 0;
+    combo = 0;
+    currentZen = 0;
+    slicedNegativesCount = 0;
+    slicedPositivesCount = 0;
+    items = [];
+    slicedHalves = [];
+    particles = [];
+    swipePoints = [];
+    updateUI();
+});
+
+btnCustom.addEventListener('click', () => {
+    customModal.style.display = 'flex';
+});
+
+btnCloseModal.addEventListener('click', () => {
+    customModal.style.display = 'none';
+});
+
+btnSaveWords.addEventListener('click', () => {
+    const negText = customWordsInput.value.trim();
+    const posText = customPositiveInput.value.trim();
+    
+    let updated = false;
+
+    if (negText) {
+        const newNegatives = negText.split(/[,，;；\n]+/).map(w => w.trim()).filter(w => w.length > 0);
+        if (newNegatives.length > 0) {
+            negativeWords = newNegatives;
+            updated = true;
+        }
+    }
+    
+    if (posText) {
+        const newPositives = posText.split(/[,，;；\n]+/).map(w => w.trim()).filter(w => w.length > 0);
+        if (newPositives.length > 0) {
+            positiveWords = newPositives;
+            updated = true;
+        }
+    }
+
+    if (updated) {
+        customModal.style.display = 'none';
+        document.getElementById('promptText').innerText = "💪 心靈戰場設定成功！專注紅色的垃圾，呵護綠色補給！";
+    }
+});
+
+btnResetWords.addEventListener('click', () => {
+    negativeWords = [...originalNegatives];
+    positiveWords = [...originalPositives];
+    
+    customWordsInput.value = negativeWords.join(', ');
+    customPositiveInput.value = positiveWords.join(', ');
+    
+    customModal.style.display = 'none';
+    document.getElementById('promptText').innerText = "💡 已將心靈能量與精神垃圾恢復成出廠預設值。";
+});
+
+btnSoundToggle.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    if (soundEnabled) {
+        iconSoundOn.style.display = 'block';
+        iconSoundOff.style.display = 'none';
+        btnSoundToggle.style.backgroundColor = 'white';
+    } else {
+        iconSoundOn.style.display = 'none';
+        iconSoundOff.style.display = 'block';
+        btnSoundToggle.style.backgroundColor = '#e5e7eb';
+    }
+});
+
+gameLoop();
+</script>
+</body>
+</html>
